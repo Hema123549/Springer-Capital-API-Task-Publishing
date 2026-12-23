@@ -1,0 +1,6 @@
+apache-airflow-providers-http
+requests
+pyyaml
+
+openapi-spec-validator
+beautifulsoup4
