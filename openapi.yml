@@ -1,0 +1,621 @@
+openapi: 3.0.3
+info:
+  title: Redmine ↔ Mattermost Bridge — Data API
+  version: "1.0.0"
+  license:
+    name: Internal use only — not for external distribution
+  description: |
+    Documents the data this bridge stores and reads, as a logical API surface.
+
+    **Important:** there is no dedicated backend for this project — every endpoint
+    below is actually served directly by Baserow's generic REST API
+    (`https://b4s3r0w.acm.acumen-strategy.com`), against one fixed table per
+    resource. The paths/schemas here describe *our* data model (field names,
+    types, and meaning) using Baserow's real request/response shapes, so this
+    doc stays accurate without inventing a backend that doesn't exist.
+
+    Each resource's `x-baserow-table-id` extension gives the real table id if
+    you need to hit Baserow directly instead of going through this doc's paths.
+
+    This is a v1 starting point covering the three tables actively used by the
+    Appsmith apps and n8n workflows as of this writing. It intentionally does
+    NOT yet cover: Redmine's own REST API, Mattermost's REST API, or
+    UI-computed/aggregated views that only exist transiently in an Appsmith
+    page's browser session (e.g. the channel-centric "which channels aren't
+    bound yet" view on the Channels Binding page) — those are joins performed
+    client-side over the resources below, not stored data themselves.
+
+servers:
+- url: https://b4s3r0w.acm.acumen-strategy.com
+  description: Baserow instance backing this project
+
+security:
+- baserowToken: []
+
+tags:
+- name: ChannelBindings
+  description: Which Mattermost channel is bound to which Redmine project, and who bound it.
+- name: SubmissionHistory
+  description: Record of each Redmine issue filed via the Mattermost task dialog.
+- name: Users
+  description: Bridge user directory — links a person's Mattermost identity, Redmine API key, and admin metadata.
+
+paths:
+  /api/database/rows/table/2351/:
+    get:
+      tags: [ChannelBindings]
+      summary: List channel bindings
+      description: |
+        Supports Baserow's standard list query params. Commonly used filters in
+        this project: `filter__mm_channel_id__equal`, `filter__redmine_project_id__equal`,
+        `filter__created_by__link_row_has` (scope to bindings created by one user).
+      parameters:
+      - $ref: '#/components/parameters/userFieldNames'
+      - $ref: '#/components/parameters/size'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/search'
+      - name: filter__mm_channel_id__equal
+        in: query
+        schema: {type: string}
+        description: Exact-match a Mattermost channel id.
+      - name: filter__redmine_project_id__equal
+        in: query
+        schema: {type: string}
+        description: Exact-match a Redmine project id.
+      - name: filter__created_by__link_row_has
+        in: query
+        schema: {type: integer}
+        description: Restrict to bindings created by this Users row id.
+      responses:
+        '200':
+          description: Paginated list of channel bindings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedChannelBindings'
+              example:
+                count: 1
+                next:
+                previous:
+                results:
+                - id: 41
+                  order: "1.00000000000000000000"
+                  channell_bindings_id: "5a8f1b4f-f34a-4fd7-b20e-04b224949201"
+                  mm_channel_id: "mgxuqx9wijfnzpbcwd76poyz5a"
+                  mm_channel_name: "test - private"
+                  created_by:
+                  - id: 44
+                    value: "408831e3-8e89-48be-b94b-64355604acd1"
+                    order: "1.00000000000000000000"
+                  redmine_project_id: "37"
+                  redmine_project_name: "Nail's Squad"
+                  created_at: "2026-10-02"
+    post:
+      tags: [ChannelBindings]
+      summary: Create a channel binding
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelBindingWrite'
+      responses:
+        '200':
+          description: Created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelBinding'
+
+              example:
+                id: 41
+                order: "1.00000000000000000000"
+                channell_bindings_id: "5a8f1b4f-f34a-4fd7-b20e-04b224949201"
+                mm_channel_id: "mgxuqx9wijfnzpbcwd76poyz5a"
+                mm_channel_name: "test - private"
+                created_by:
+                - id: 44
+                  value: "408831e3-8e89-48be-b94b-64355604acd1"
+                  order: "1.00000000000000000000"
+                redmine_project_id: "37"
+                redmine_project_name: "Nail's Squad"
+                created_at: "2026-10-02"
+      description: Creates a new channel binding record in the Baserow ChannelBindings table.
+  /api/database/rows/table/2351/{row_id}/:
+    parameters:
+    - $ref: '#/components/parameters/rowId'
+    patch:
+      tags: [ChannelBindings]
+      summary: Update a channel binding
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelBindingWrite'
+      responses:
+        '200':
+          description: Updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelBinding'
+              example:
+                id: 41
+                order: "1.00000000000000000000"
+                channell_bindings_id: "5a8f1b4f-f34a-4fd7-b20e-04b224949201"
+                mm_channel_id: "mgxuqx9wijfnzpbcwd76poyz5a"
+                mm_channel_name: "test - private"
+                created_by:
+                - id: 44
+                  value: "408831e3-8e89-48be-b94b-64355604acd1"
+                  order: "1.00000000000000000000"
+                redmine_project_id: "37"
+                redmine_project_name: "Nail's Squad"
+                created_at: "2026-10-02"
+      description: Updates the specified channel binding record using the supplied fields.
+    delete:
+      tags: [ChannelBindings]
+      summary: Remove a channel binding
+      responses:
+        '204':
+          description: Deleted.
+
+      description: Deletes the specified channel binding record from the Baserow table.
+  /api/database/rows/table/2352/:
+    get:
+      tags: [SubmissionHistory]
+      summary: List submission history records
+      parameters:
+      - $ref: '#/components/parameters/userFieldNames'
+      - $ref: '#/components/parameters/size'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/search'
+      - name: filter__mm_channel_id__equal
+        in: query
+        schema: {type: string}
+      - name: filter__redmine_project_id__equal
+        in: query
+        schema: {type: string}
+      responses:
+        '200':
+          description: Paginated list of submission history records.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSubmissionHistory'
+              example:
+                count: 1
+                next:
+                previous:
+                results:
+                - id: 41
+                  order: "1.00000000000000000000"
+                  submission_id: "2e1f8753-0176-47fe-b1dd-24c6da3974dd"
+                  mm_channel_id: "mgxuqx9wijfnzpbcwd76poyz5a"
+                  submitted_by:
+                  - id: 44
+                    value: "408831e3-8e89-48be-b94b-64355604acd1"
+                    order: "1.00000000000000000000"
+                  subject: "asdasdasd"
+                  redmine_issue_id: "6943"
+                  redmine_project_id: "37"
+      description: Retrieves a paginated list of Redmine task submission history records.
+    post:
+      tags: [SubmissionHistory]
+      summary: Create a submission history record
+      description: Written automatically by the "Task dialog submission" n8n workflow right after a Redmine issue is 
+        created — not intended for direct manual writes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmissionHistoryWrite'
+      responses:
+        '200':
+          description: Created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionHistory'
+
+              example:
+                id: 41
+                order: "1.00000000000000000000"
+                submission_id: "2e1f8753-0176-47fe-b1dd-24c6da3974dd"
+                mm_channel_id: "mgxuqx9wijfnzpbcwd76poyz5a"
+                submitted_by:
+                - id: 44
+                  value: "408831e3-8e89-48be-b94b-64355604acd1"
+                  order: "1.00000000000000000000"
+                subject: "asdasdasd"
+                redmine_issue_id: "6943"
+                redmine_project_id: "37"
+  /api/database/rows/table/2352/{row_id}/:
+    parameters:
+    - $ref: '#/components/parameters/rowId'
+    patch:
+      tags: [SubmissionHistory]
+      summary: Update a submission history record
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmissionHistoryWrite'
+      responses:
+        '200':
+          description: Updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionHistory'
+              example:
+                id: 41
+                order: "1.00000000000000000000"
+                submission_id: "2e1f8753-0176-47fe-b1dd-24c6da3974dd"
+                mm_channel_id: "mgxuqx9wijfnzpbcwd76poyz5a"
+                submitted_by:
+                - id: 44
+                  value: "408831e3-8e89-48be-b94b-64355604acd1"
+                  order: "1.00000000000000000000"
+                subject: "asdasdasd"
+                redmine_issue_id: "6943"
+                redmine_project_id: "37"
+      description: Updates the specified submission history record.
+    delete:
+      tags: [SubmissionHistory]
+      summary: Remove a submission history record
+      responses:
+        '204':
+          description: Deleted.
+
+      description: Deletes the specified submission history record.
+  /api/database/rows/table/2354/:
+    get:
+      tags: [Users]
+      summary: List bridge users
+      parameters:
+      - $ref: '#/components/parameters/userFieldNames'
+      - $ref: '#/components/parameters/size'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/search'
+      - name: filter__mm_user_id__equal
+        in: query
+        schema: {type: string}
+        description: Exact-match a Mattermost user id (used to resolve "who is this Mattermost user" in most n8n 
+          workflows).
+      - name: filter__email__equal
+        in: query
+        schema: {type: string}
+      responses:
+        '200':
+          description: Paginated list of users.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUsers'
+              example:
+                count: 1
+                next:
+                previous:
+                results:
+                - id: 44
+                  order: "1.00000000000000000000"
+                  users_id: "408831e3-8e89-48be-b94b-64355604acd1"
+                  email: "nail@acumen-strategy.com"
+                  mm_user_id: "qkh6frpm1jfefp7ujr7dbts4iw"
+                  name: "Ahmadun Nail"
+                  department: {id: 1, value: "Tech", color: "blue"}
+                  role: {id: 2, value: "Member", color: "light-blue"}
+                  status: {id: 1, value: "active", color: "green"}
+                  invited_by: []
+                  redmine_api_key: "[REDACTED]"
+                  channel_bindings:
+                  - id: 41
+                    value: "test - private → Nail's Squad"
+                    order: "1.00000000000000000000"
+                  submissions___submitted_by:
+                  - id: 41
+                    value: "asdasdasd"
+                    order: "1.00000000000000000000"
+      description: Retrieves a paginated list of users registered with the bridge.
+    post:
+      tags: [Users]
+      summary: Create a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserWrite'
+      responses:
+        '200':
+          description: Created row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+              example:
+                id: 44
+                order: "1.00000000000000000000"
+                users_id: "408831e3-8e89-48be-b94b-64355604acd1"
+                email: "nail@acumen-strategy.com"
+                mm_user_id: "qkh6frpm1jfefp7ujr7dbts4iw"
+                name: "Ahmadun Nail"
+                department: {id: 1, value: "Tech", color: "blue"}
+                role: {id: 2, value: "Member", color: "light-blue"}
+                status: {id: 1, value: "active", color: "green"}
+                invited_by: []
+                redmine_api_key: "[REDACTED]"
+                channel_bindings:
+                - id: 41
+                  value: "test - private → Nail's Squad"
+                  order: "1.00000000000000000000"
+                submissions___submitted_by:
+                - id: 41
+                  value: "asdasdasd"
+                  order: "1.00000000000000000000"
+      description: Creates a user record containing the Mattermost identity and associated details.
+  /api/database/rows/table/2354/{row_id}/:
+    parameters:
+    - $ref: '#/components/parameters/rowId'
+    patch:
+      tags: [Users]
+      summary: Update a user
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserWrite'
+      responses:
+        '200':
+          description: Updated row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 44
+                order: "1.00000000000000000000"
+                users_id: "408831e3-8e89-48be-b94b-64355604acd1"
+                email: "nail@acumen-strategy.com"
+                mm_user_id: "qkh6frpm1jfefp7ujr7dbts4iw"
+                name: "Ahmadun Nail"
+                department: {id: 1, value: "Tech", color: "blue"}
+                role: {id: 2, value: "Member", color: "light-blue"}
+                status: {id: 1, value: "active", color: "green"}
+                invited_by: []
+                redmine_api_key: "[REDACTED]"
+                channel_bindings:
+                - id: 41
+                  value: "test - private → Nail's Squad"
+                  order: "1.00000000000000000000"
+                submissions___submitted_by:
+                - id: 41
+                  value: "asdasdasd"
+                  order: "1.00000000000000000000"
+      description: Updates the specified user's profile and configuration fields.
+    delete:
+      tags: [Users]
+      summary: Remove a user
+      responses:
+        '204':
+          description: Deleted.
+
+      description: Deletes the specified user record from the Baserow table.
+components:
+  securitySchemes:
+    baserowToken:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: "Baserow database token, sent as `Authorization: Token <token>`. Each app/workflow in this project uses
+        its own scoped token (see n8n credential names like `baserow_redmine_mm`, `baserow_redmine_mm_read`)."
+
+  parameters:
+    rowId:
+      name: row_id
+      in: path
+      required: true
+      schema: {type: integer}
+      description: Baserow's internal row id (the `id` field).
+    userFieldNames:
+      name: user_field_names
+      in: query
+      schema: {type: boolean, default: true}
+      description: Always set to true in this project — returns real field names (e.g. `mm_channel_id`) instead of 
+        Baserow's internal `field_123` keys.
+    size:
+      name: size
+      in: query
+      schema: {type: integer, default: 100, maximum: 200}
+      description: Page size. Baserow's hard maximum is 200 regardless of what's requested.
+    page:
+      name: page
+      in: query
+      schema: {type: integer, default: 1}
+    search:
+      name: search
+      in: query
+      schema: {type: string}
+      description: Server-side full-text search across the table's fields (Postgres-backed). Not yet wired up for every 
+        table's UI search box — see project notes.
+
+  schemas:
+    LinkedRow:
+      type: object
+      description: A Baserow "link to table" reference. `value` is the linked row's primary field (human-readable), not 
+        a full copy of that row.
+      properties:
+        id: {type: integer, description: Baserow row id of the linked record.}
+        value: {type: string, description: Primary field of the linked record (its display text).}
+        order: {type: string, description: Baserow row-ordering decimal represented as a string.}
+      required: [id, value]
+
+    SelectOption:
+      type: object
+      description: A Baserow single-select field's current value.
+      properties:
+        id: {type: integer, description: Unique numeric identifier of the select option.}
+        value: {type: string, description: Display value assigned to the select option.}
+        color: {type: string, description: Color associated with the select option.}
+      required: [id, value]
+
+    ChannelBinding:
+      type: object
+      x-baserow-table-id: 2351
+      properties:
+        id: {type: integer, readOnly: true, description: Unique Baserow row identifier for this channel binding.}
+        order: {type: string, readOnly: true, description: "Baserow's row-ordering decimal, as a string."}
+        channell_bindings_id:
+          type: string
+          format: uuid
+          description: "Stable external id for this binding. NOTE: field name has a double-l typo (\"channell\") — preserved
+            exactly as stored."
+        mm_channel_id: {type: string, description: Mattermost channel id.}
+        mm_channel_name: {type: string, description: "Cached Mattermost channel display name, captured at bind time (not live-synced)."}
+        redmine_project_id: {type: string, description: "Redmine project id, stored as a string."}
+        redmine_project_name: {type: string, description: "Cached Redmine project name, captured at bind time (not live-synced)."}
+        created_by:
+          type: array
+          items: {$ref: '#/components/schemas/LinkedRow'}
+          description: Link to the Users row that created this binding. Always 0 or 1 entries in practice.
+        created_at: {type: string, format: date, description: Date when the channel binding was created.}
+      required: [mm_channel_id, redmine_project_id]
+
+    ChannelBindingWrite:
+      allOf:
+      - $ref: '#/components/schemas/ChannelBinding'
+      description: Same fields as ChannelBinding; omit `id`/`order` on write. `created_by`/`created_at` are normally set
+        by the bridge, not a human caller.
+
+    PaginatedChannelBindings:
+      type: object
+      properties:
+        count: {type: integer, description: Total number of channel binding records matching the query.}
+        next: {type: string, nullable: true, format: uri, description: 'URL of the next page, or null when no next page exists.'}
+        previous: {type: string, nullable: true, format: uri, description: 'URL of the previous page, or null when no previous
+            page exists.'}
+        results:
+          type: array
+          items: {$ref: '#/components/schemas/ChannelBinding'}
+          description: List of channel binding records returned for this page.
+
+    SubmissionHistory:
+      type: object
+      x-baserow-table-id: 2352
+      description: One row per Redmine issue successfully created via the Mattermost task dialog.
+      properties:
+        id: {type: integer, readOnly: true, description: Unique Baserow row identifier for this submission record.}
+        order: {type: string, readOnly: true, description: Baserow row-ordering decimal represented as a string.}
+        submission_id: {type: string, format: uuid, description: Unique external UUID identifying the submission.}
+        mm_channel_id: {type: string, description: Mattermost channel the task was filed from.}
+        submitted_by:
+          type: array
+          items: {$ref: '#/components/schemas/LinkedRow'}
+          description: Link to the Users row that submitted this task.
+        subject: {type: string, description: Subject or title of the submitted Redmine task.}
+        redmine_issue_id: {type: string, description: "The created Redmine issue's id, stored as a string."}
+        redmine_project_id: {type: string, description: Redmine project identifier stored as a string.}
+      required: [mm_channel_id, subject, redmine_issue_id, redmine_project_id]
+
+    SubmissionHistoryWrite:
+      allOf:
+      - $ref: '#/components/schemas/SubmissionHistory'
+
+    PaginatedSubmissionHistory:
+      type: object
+      properties:
+        count: {type: integer, description: Total number of submission history records matching the query.}
+        next: {type: string, nullable: true, format: uri, description: 'URL of the next page, or null when no next page exists.'}
+        previous: {type: string, nullable: true, format: uri, description: 'URL of the previous page, or null when no previous
+            page exists.'}
+        results:
+          type: array
+          items: {$ref: '#/components/schemas/SubmissionHistory'}
+          description: List of submission history records returned for this page.
+
+    User:
+      type: object
+      x-baserow-table-id: 2354
+      description: A person known to the bridge — links their Mattermost identity, Redmine API key, and admin-managed 
+        role/status.
+      properties:
+        id: {type: integer, readOnly: true, description: Unique Baserow row identifier for this user.}
+        order: {type: string, readOnly: true, description: Baserow row-ordering decimal represented as a string.}
+        users_id: {type: string, format: uuid, description: Stable external id for this user record.}
+        email: {type: string, format: email, description: Email address associated with the user account.}
+        mm_user_id: {type: string, description: Mattermost user id.}
+        name: {type: string, description: Display name of the user.}
+        department:
+          type: object
+          nullable: true
+          allOf: [$ref: '#/components/schemas/SelectOption']
+          description: Department select option assigned to the user; null when unset.
+        role:
+          type: object
+          nullable: true
+          allOf: [$ref: '#/components/schemas/SelectOption']
+          description: Role select option assigned to the user; null when unset.
+        status:
+          type: object
+          nullable: true
+          allOf: [$ref: '#/components/schemas/SelectOption']
+          description: "e.g. active / revoked — gates whether this user can use the bridge (see n8n's \"Has API key?\"/\"\
+            User registered?\" checks)."
+        invited_by:
+          type: array
+          items: {$ref: '#/components/schemas/LinkedRow'}
+          description: Self-referencing link to the Users row that invited this user.
+        redmine_api_key:
+          type: string
+          description: "The user's personal Redmine API key, used to create issues on their behalf. Sensitive — not masked
+            by Baserow itself; access to this table should be restricted."
+          x-sensitive: true
+        channel_bindings:
+          type: array
+          readOnly: true
+          items: {$ref: '#/components/schemas/LinkedRow'}
+          description: Auto-populated reverse link — every ChannelBindings row this user created.
+        submissions___submitted_by:
+          type: array
+          readOnly: true
+          items: {$ref: '#/components/schemas/LinkedRow'}
+          description: "Auto-populated reverse link (Baserow-generated field name) — every SubmissionHistory row this user
+            submitted."
+      required: [email, mm_user_id, name]
+
+    UserWrite:
+      type: object
+      description: |
+        Same fields as User, write-side. In practice this project's `createUser`
+        query omits `invited_by` entirely when there's no inviter, rather than
+        sending a null/empty value — Baserow's link-row field rejects an empty
+        payload for that key.
+      properties:
+        email: {type: string, format: email, description: Email address for the user being created or updated.}
+        mm_user_id: {type: string, description: Mattermost user identifier associated with this account.}
+        name: {type: string, description: Display name of the user.}
+        department: {type: integer, description: SelectOption id to set.}
+        role: {type: integer, description: SelectOption id to set.}
+        status: {type: integer, description: SelectOption id to set.}
+        invited_by:
+          type: array
+          items: {type: integer}
+          description: Users row id(s) to link. Omit this key entirely if there's no inviter.
+        redmine_api_key: {type: string, description: Sensitive personal Redmine API key used for authorized issue 
+            creation. Never expose the actual key in examples or logs.}
+      required: [email, mm_user_id, name]
+
+    PaginatedUsers:
+      type: object
+      properties:
+        count: {type: integer, description: Total number of user records matching the query.}
+        next: {type: string, nullable: true, format: uri, description: 'URL of the next page, or null when no next page exists.'}
+        previous: {type: string, nullable: true, format: uri, description: 'URL of the previous page, or null when no previous
+            page exists.'}
+        results:
+          type: array
+          items: {$ref: '#/components/schemas/User'}
+          description: List of user records returned for this page.
