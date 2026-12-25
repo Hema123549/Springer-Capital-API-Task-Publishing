@@ -162,10 +162,19 @@ def validate_openapi():
             if not operation.get("summary") or not operation.get("description"):
                 missing_operations.append(f"{method.upper()} {route}")
 
-            has_example = any(
-                "example" in media or "examples" in media
-                for response in operation.get("responses", {}).values()
-                for media in response.get("content", {}).values()
+            response_examples_required = [
+                response
+                for status_code, response in operation.get("responses", {}).items()
+                if status_code != "204" and response.get("content")
+            ]
+
+            has_example = (
+                not response_examples_required
+                or any(
+                    "example" in media or "examples" in media
+                    for response in response_examples_required
+                    for media in response.get("content", {}).values()
+                )
             )
 
             if not has_example:
