@@ -58,5 +58,50 @@ class TestReadDocument(unittest.TestCase):
                     task_module.read_document("missing.txt")
 
 
+class TestOpenAPIValidation(unittest.TestCase):
+
+    def test_valid_openapi_specification(self):
+        valid_yaml = """
+openapi: 3.0.3
+info:
+  title: Test API
+  version: 1.0.0
+  description: Test API documentation
+servers:
+  - url: https://example.com
+paths: {}
+components:
+  schemas: {}
+"""
+
+        with patch.object(
+            task_module, "read_document", return_value=valid_yaml
+        ):
+            status, message = task_module.validate_openapi()
+
+        self.assertEqual(status, "pass")
+
+    def test_exposed_credential(self):
+        with patch.object(
+            task_module, "read_document",
+            return_value="api_key=Abcdef123456789"
+        ):
+            status, message = task_module.validate_openapi()
+
+        self.assertEqual(status, "fail")
+        self.assertIn("credential", message.lower())
+
+    def test_invalid_yaml(self):
+        invalid_yaml = "openapi: [invalid"
+
+        with patch.object(
+            task_module, "read_document", return_value=invalid_yaml
+        ):
+            status, message = task_module.validate_openapi()
+
+        self.assertEqual(status, "fail")
+        self.assertIn("OpenAPI validation failed", message)
+
+
 if __name__ == "__main__":
     unittest.main()
