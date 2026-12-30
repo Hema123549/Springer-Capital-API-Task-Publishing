@@ -103,5 +103,89 @@ components:
         self.assertIn("OpenAPI validation failed", message)
 
 
+class TestTechnicalDocumentation(unittest.TestCase):
+
+    def create_valid_document(self):
+        sections = "".join(
+            f"<h2>{i}. Section {i}</h2><p>Documentation content.</p>"
+            for i in range(1, 12)
+        )
+
+        return f"""
+        <html>
+        <body>
+            <p>Owner: Springer Capital Team</p>
+            <p>Status: Completed</p>
+            <p>Go-live date: 30 December 2026</p>
+            <p>Where it runs: Docker environment</p>
+            <p>API documentation: OpenAPI specification</p>
+            <p>User guide: Available</p>
+            <p>Reviewed by: Vibin Krishna</p>
+
+            {sections}
+
+            <h2>12. Change Log</h2>
+            <p>Latest documentation updates.</p>
+        </body>
+        </html>
+        """
+
+    def test_valid_technical_documentation(self):
+        content = self.create_valid_document()
+
+        with patch.object(
+            task_module, "read_document", return_value=content
+        ):
+            status, message = (
+                task_module.validate_technical_documentation()
+            )
+
+        self.assertEqual(status, "pass")
+
+    def test_exposed_credential(self):
+        content = "api_key=Abcdef123456789"
+
+        with patch.object(
+            task_module, "read_document", return_value=content
+        ):
+            status, message = (
+                task_module.validate_technical_documentation()
+            )
+
+        self.assertEqual(status, "fail")
+        self.assertIn("credential", message.lower())
+
+    def test_missing_required_header(self):
+        content = self.create_valid_document()
+        content = content.replace("User guide: Available", "")
+
+        with patch.object(
+            task_module, "read_document", return_value=content
+        ):
+            status, message = (
+                task_module.validate_technical_documentation()
+            )
+
+        self.assertEqual(status, "fail")
+        self.assertIn("Missing header fields", message)
+
+    def test_incomplete_owner_field(self):
+        content = self.create_valid_document()
+        content = content.replace(
+            "Owner: Springer Capital Team",
+            "Owner: [Team]"
+        )
+
+        with patch.object(
+            task_module, "read_document", return_value=content
+        ):
+            status, message = (
+                task_module.validate_technical_documentation()
+            )
+
+        self.assertEqual(status, "fail")
+        self.assertIn("Owner is incomplete", message)
+
+
 if __name__ == "__main__":
     unittest.main()
